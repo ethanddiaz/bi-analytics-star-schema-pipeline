@@ -1,0 +1,30 @@
+name: Medallion BI Pipeline & Star Schema CI
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "src/**"
+      - "sql/**"
+      - "tests/**"
+      - "app.py"
+      - "requirements.txt"
+      - ".github/workflows/**"
+
+jobs:
+  run-bi-pipeline-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Execute Medallion ETL (Bronze -> Silver -> Gold DuckDB)
+        run: python -m src.run_pipeline
+      - name: Run Pytest Star Schema & Data Quality Suite
+        run: pytest -v
+      - name: Smoke Test Executive BI FastAPI Endpoint
+        run: |
+          python -c "import json; from app import get_bi_analytics; r = get_bi_analytics('ALL', 'ALL'); assert r.status_code == 200; d = json.loads(r.body); assert d['kpis']['real_net_profit_cop'] > 0; print('BI Warehouse verified:', d['kpis'])"
